@@ -97,14 +97,15 @@ export class NetworkMonitor {
       console.error('Error reading network counters, using simulated data:', error);
       // Return simulated data for demo/development
       const now = Date.now();
-      const baseTraffic = this.dataPointCount * 1000000; // Simulate increasing traffic
+      const timeVariation = Math.sin(now / 30000) * 0.5 + 0.5; // Oscillating pattern
+      const baseTraffic = this.dataPointCount * 2000000 + timeVariation * 10000000; // Simulate realistic traffic
       return new Map([
         ['eth0', {
           interfaceName: 'eth0',
-          rxBytes: baseTraffic + Math.random() * 1000000,
-          txBytes: baseTraffic * 0.7 + Math.random() * 500000,
-          rxPackets: Math.floor(baseTraffic / 1024) + Math.random() * 1000,
-          txPackets: Math.floor(baseTraffic * 0.7 / 1024) + Math.random() * 700,
+          rxBytes: baseTraffic + Math.random() * 5000000,
+          txBytes: baseTraffic * 0.6 + Math.random() * 3000000,
+          rxPackets: Math.floor(baseTraffic / 1500) + Math.random() * 2000,
+          txPackets: Math.floor(baseTraffic * 0.6 / 1500) + Math.random() * 1200,
           timestamp: now
         }]
       ]);
