@@ -5,7 +5,17 @@ import { NetworkMonitor } from "./services/networkMonitor";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
-  const networkMonitor = new NetworkMonitor();
+  
+  // SSH configuration for VPS connection
+  const sshConfig = {
+    host: process.env.VPS_HOST || '171.22.18.15',
+    port: parseInt(process.env.VPS_PORT || '22'),
+    username: process.env.VPS_USERNAME || 'root',
+    password: process.env.VPS_PASSWORD,
+    privateKey: process.env.VPS_PRIVATE_KEY ? Buffer.from(process.env.VPS_PRIVATE_KEY, 'utf8') : undefined
+  };
+
+  const networkMonitor = new NetworkMonitor(sshConfig);
   
   // WebSocket server for real-time data
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
