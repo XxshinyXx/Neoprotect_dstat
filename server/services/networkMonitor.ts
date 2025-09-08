@@ -131,8 +131,60 @@ export class NetworkMonitor {
         throw new Error('No VPS connection configured');
       }
 
+      // Use nload to get real-time traffic rates (much better than /proc/net/dev)
+      const stdout = await this.executeCommand('nload -t 1000 -u M -o 1s | head -20');
+      
+      // Parse nload output for current rates
+      const incomingMatch = stdout.match(/Incoming:\s*(\d+\.?\d*)\s*([KMGT]?B\/s)/i);
+      const outgoingMatch = stdout.match(/Outgoing:\s*(\d+\.?\d*)\s*([KMGT]?B\/s)/i);
+      
+      let rxRate = 0;
+      let txRate = 0;
+      
+      if (incomingMatch) {
+        const value = parseFloat(incomingMatch[1]);
+        const unit = incomingMatch[2].toUpperCase();
+        rxRate = this.convertToBytes(value, unit);
+      }
+      
+      if (outgoingMatch) {
+        const value = parseFloat(outgoingMatch[1]);
+        const unit = outgoingMatch[2].toUpperCase();
+        txRate = this.convertToBytes(value, unit);
+      }
+      
+      const counters = new Map<string, NetworkCounter>();
+      counters.set('eth0', {
+        interfaceName: 'eth0',
+        rxBytes: rxRate,
+        txBytes: txRate,
+        rxPackets: rxRate / 64, // Estimate packets (avg 64 bytes per packet)
+        txPackets: txRate / 64,
+        timestamp: Date.now()
+      });
+      
+      return counters;
+    } catch (error) {
+      console.error('Error getting traffic rates from VPS nload:', error);
+      // Fallback to /proc/net/dev if nload fails
+      return this.getFallbackCounters();
+    }
+  }
+
+  private convertToBytes(value: number, unit: string): number {
+    switch (unit.charAt(0)) {
+      case 'K': return value * 1024;
+      case 'M': return value * 1024 * 1024;
+      case 'G': return value * 1024 * 1024 * 1024;
+      case 'T': return value * 1024 * 1024 * 1024 * 1024;
+      default: return value;
+    }
+  }
+
+  private async getFallbackCounters(): Promise<Map<string, NetworkCounter>> {
+    try {
       const stdout = await this.executeCommand('cat /proc/net/dev');
-      const lines = stdout.split('\n').slice(2); // Skip header lines
+      const lines = stdout.split('\n').slice(2);
       const counters = new Map<string, NetworkCounter>();
       
       for (const line of lines) {
@@ -152,10 +204,8 @@ export class NetworkMonitor {
           }
         }
       }
-      
       return counters;
     } catch (error) {
-      console.error('Error reading network counters from VPS:', error);
       return new Map();
     }
   }
